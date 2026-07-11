@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = '/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -146,7 +146,7 @@ export const zonesAPI = {
   delete: (id: number) => api.delete(`/zones/${id}/`),
 };
 
-const AI_BASE_URL = '/ai';
+const AI_BASE_URL = import.meta.env.VITE_AI_URL || '/ai';
 
 const aiHttp = axios.create({
   baseURL: AI_BASE_URL,
