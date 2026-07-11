@@ -95,11 +95,16 @@ class IncidentViewSet(viewsets.ModelViewSet):
             description=f"AI detected {incident_type} with {confidence:.1%} confidence from {camera.name}",
             recorded_by=request.user,
         )
-        if evidence:
-            incident_kwargs["evidence_image"] = evidence
         if crowd_size:
             incident_kwargs["crowd_size"] = int(crowd_size)
         incident = Incident.objects.create(**incident_kwargs)
+
+        if evidence:
+            try:
+                incident.evidence_image = evidence
+                incident.save(update_fields=["evidence_image"])
+            except Exception as e:
+                logger.warning("Failed to upload evidence image: %s", e)
 
         from notifications.models import Notification
         priority_map = {"Critical": "Critical", "High": "High", "Medium": "Medium", "Low": "Low"}

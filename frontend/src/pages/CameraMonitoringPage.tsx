@@ -283,6 +283,20 @@ function drawDetections(canvas: HTMLCanvasElement, detections: any[], w: number,
   }
 }
 
+function extractYouTubeId(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (u.hostname.includes('youtu.be')) return u.pathname.slice(1).split('/')[0] || null;
+    if (u.searchParams.has('v')) return u.searchParams.get('v');
+    const parts = u.pathname.split('/');
+    const liveIdx = parts.indexOf('live');
+    if (liveIdx !== -1 && parts[liveIdx + 1]) return parts[liveIdx + 1];
+    const embedIdx = parts.indexOf('embed');
+    if (embedIdx !== -1 && parts[embedIdx + 1]) return parts[embedIdx + 1];
+  } catch {}
+  return null;
+}
+
 function CameraFeed({ camera }: { camera: any }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
@@ -290,6 +304,7 @@ function CameraFeed({ camera }: { camera: any }) {
   const [hasError, setHasError] = useState(false);
   const [streamUrl, setStreamUrl] = useState<string>('');
   const [registered, setRegistered] = useState(false);
+  const [useEmbedFallback, setUseEmbedFallback] = useState(false);
   const retryRef = useRef(0);
 
   useEffect(() => {
@@ -297,6 +312,7 @@ function CameraFeed({ camera }: { camera: any }) {
     retryRef.current = 0;
     setHasError(false);
     setRegistered(false);
+    setUseEmbedFallback(false);
 
     const isAI = camera.stream_type === 'RTSP' || camera.stream_type === 'YOUTUBE';
     if (isAI) {
@@ -307,7 +323,11 @@ function CameraFeed({ camera }: { camera: any }) {
       }).then(() => {
         setRegistered(true);
       }).catch(() => {
-        setHasError(true);
+        if (camera.stream_type === 'YOUTUBE') {
+          setUseEmbedFallback(true);
+        } else {
+          setHasError(true);
+        }
       });
     } else {
       const token = localStorage.getItem('access_token');
@@ -339,7 +359,11 @@ function CameraFeed({ camera }: { camera: any }) {
         }
       }, 1000 * retryRef.current);
     } else {
-      setHasError(true);
+      if (camera.stream_type === 'YOUTUBE') {
+        setUseEmbedFallback(true);
+      } else {
+        setHasError(true);
+      }
     }
   };
 
@@ -355,6 +379,26 @@ function CameraFeed({ camera }: { camera: any }) {
         />
       </Box>
     );
+  }
+
+  if (useEmbedFallback && camera.stream_type === 'YOUTUBE') {
+    const ytId = extractYouTubeId(camera.rtsp_url);
+    if (ytId) {
+      return (
+        <Box style={{ width: '100%', height: '100%', position: 'relative' }}>
+          <iframe
+            src={`https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1`}
+            style={{ width: '100%', height: '100%', border: 'none' }}
+            allow="autoplay; encrypted-media"
+            allowFullScreen
+            title={camera.name}
+          />
+          <Box pos="absolute" bottom={4} left={4} style={{ background: 'rgba(0,0,0,0.7)', borderRadius: 4, padding: '2px 6px' }}>
+            <Text size="xs" c="yellow">AI detection unavailable — embed mode</Text>
+          </Box>
+        </Box>
+      );
+    }
   }
 
   if (hasError) {

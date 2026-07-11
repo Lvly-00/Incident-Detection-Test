@@ -146,7 +146,7 @@ export const zonesAPI = {
   delete: (id: number) => api.delete(`/zones/${id}/`),
 };
 
-const AI_BASE_URL = import.meta.env.VITE_AI_URL || '/ai';
+const AI_BASE_URL = (import.meta.env.VITE_AI_URL || '/ai').replace(/\/+$/, '');
 
 const aiHttp = axios.create({
   baseURL: AI_BASE_URL,

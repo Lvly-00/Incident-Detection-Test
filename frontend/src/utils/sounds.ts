@@ -1,23 +1,32 @@
-const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+let audioCtx: AudioContext | null = null;
+
+function getAudioCtx(): AudioContext {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+  }
+  return audioCtx;
+}
 
 function beep(frequency: number, duration: number, volume: number, startTime: number) {
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
+  const ctx = getAudioCtx();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
   osc.type = "sine";
   osc.frequency.setValueAtTime(frequency, startTime);
   gain.gain.setValueAtTime(volume, startTime);
   gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
   osc.connect(gain);
-  gain.connect(audioCtx.destination);
+  gain.connect(ctx.destination);
   osc.start(startTime);
   osc.stop(startTime + duration);
 }
 
 export function playAlertSound(severity: string) {
-  if (audioCtx.state === "suspended") {
-    audioCtx.resume();
+  const ctx = getAudioCtx();
+  if (ctx.state === "suspended") {
+    ctx.resume();
   }
-  const now = audioCtx.currentTime;
+  const now = ctx.currentTime;
 
   switch (severity) {
     case "Critical":
