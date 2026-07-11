@@ -15,8 +15,7 @@ RUN apt-get update && apt-get install -y \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Download YOLOv11 model
-RUN wget -q https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt -O yolov11n.pt
+ENV YOLO_CONFIG_DIR=/app/.config/Ultralytics
 
 COPY . .
 
