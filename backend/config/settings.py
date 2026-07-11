@@ -104,6 +104,8 @@ MEDIA_ROOT = BASE_DIR / "media"
 # Cloudinary (production media storage)
 CLOUDINARY_URL = config("CLOUDINARY_URL", default="")
 if CLOUDINARY_URL:
+    import os
+    os.environ["CLOUDINARY_URL"] = CLOUDINARY_URL
     STORAGES = {
         "default": {
             "BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage",
@@ -164,8 +166,8 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.UserRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "100/hour",
-        "user": "1000/hour",
+        "anon": "1000/hour",
+        "user": "50000/hour",
     },
 }
 

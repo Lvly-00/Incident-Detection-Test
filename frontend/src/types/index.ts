@@ -52,7 +52,7 @@ export interface Zone {
   created_at: string;
 }
 
-export type IncidentType = 'Fire' | 'Smoke' | 'Vehicle_Accident' | 'Crowd_Formation' | 'Flooded_Street' | 'Road_Obstruction' | 'Illegal_Dumping' | 'Abandoned_Object';
+export type IncidentType = 'Fire' | 'Smoke' | 'Vehicle_Accident' | 'Crowd_Formation' | 'Flooded_Street' | 'Road_Obstruction' | 'Gun';
 export type Severity = 'Low' | 'Medium' | 'High' | 'Critical';
 export type IncidentStatus = 'Detected' | 'Verified' | 'Responding' | 'Resolved' | 'Dismissed';
 

@@ -5,8 +5,7 @@ export const INCIDENT_TYPES = [
   'Crowd_Formation',
   'Flooded_Street',
   'Road_Obstruction',
-  'Illegal_Dumping',
-  'Abandoned_Object',
+  'Gun',
 ] as const;
 
 export const SEVERITY_LEVELS = ['Low', 'Medium', 'High', 'Critical'] as const;
@@ -39,8 +38,7 @@ export const INCIDENT_COLORS: Record<string, string> = {
   Crowd_Formation: '#CC44FF',
   Flooded_Street: '#44AAFF',
   Road_Obstruction: '#FF6600',
-  Illegal_Dumping: '#88AA44',
-  Abandoned_Object: '#AA8844',
+  Gun: '#FF0000',
 };
 
 export const SEVERITY_COLORS: Record<string, string> = {

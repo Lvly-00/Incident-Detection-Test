@@ -41,11 +41,13 @@ import {
   Phone,
   PhoneCall,
   Copy,
+  AlertTriangle,
 } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { camerasAPI, zonesAPI, aiAPI, incidentsAPI, contactsAPI } from '../services/api';
 import { formatRelativeTime } from '../utils/helpers';
+import { useAlert } from '../contexts/AlertContext';
 import type { EmergencyContact } from '../types';
 
 const SEVERITY_COLORS: Record<string, string> = {
@@ -63,12 +65,13 @@ const VALID_INCIDENT_TYPES = new Set([
   'Flooded_Street', 'Road_Obstruction', 'Gun',
 ]);
 
-function DetectionOverlay({ videoRef, cameraId, streamType, source }: { videoRef: React.RefObject<HTMLVideoElement | null>; cameraId: number; streamType: string; source?: string }) {
+function DetectionOverlay({ videoRef, cameraId, streamType, source, cameraName }: { videoRef: React.RefObject<HTMLVideoElement | null>; cameraId: number; streamType: string; source?: string; cameraName?: string }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const detectionsRef = useRef<any[]>([]);
   const intervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reportedTypes = useRef<Set<string>>(new Set());
   const mountedRef = useRef(true);
+  const { pushAlert } = useAlert();
 
   const detectAndCapture = useCallback(async () => {
     const video = videoRef.current;
@@ -116,18 +119,21 @@ function DetectionOverlay({ videoRef, cameraId, streamType, source }: { videoRef
       let evidenceBlob: Blob | null = null;
 
       if (isRtsp) {
-        const frameRes = await aiAPI.getFrame(cameraId);
-        const rawBlob = frameRes.data as Blob;
-        // Decode the frame, draw annotations, re-encode
-        const img = await createImageBitmap(rawBlob);
-        const evCanvas = document.createElement('canvas');
-        evCanvas.width = img.width;
-        evCanvas.height = img.height;
-        const evCtx = evCanvas.getContext('2d');
-        if (evCtx) {
-          evCtx.drawImage(img, 0, 0);
-          drawDetections(evCanvas, detectionsRef.current, img.width, img.height, false);
-          evidenceBlob = await new Promise<Blob | null>((resolve) => evCanvas.toBlob(resolve, 'image/jpeg', 0.85));
+        try {
+          const frameRes = await aiAPI.getFrame(cameraId);
+          const rawBlob = frameRes.data as Blob;
+          const img = await createImageBitmap(rawBlob);
+          const evCanvas = document.createElement('canvas');
+          evCanvas.width = img.width;
+          evCanvas.height = img.height;
+          const evCtx = evCanvas.getContext('2d');
+          if (evCtx) {
+            evCtx.drawImage(img, 0, 0);
+            drawDetections(evCanvas, detectionsRef.current, img.width, img.height, false);
+            evidenceBlob = await new Promise<Blob | null>((resolve) => evCanvas.toBlob(resolve, 'image/jpeg', 0.85));
+          }
+        } catch (frameErr) {
+          console.warn('Failed to get frame for evidence:', frameErr);
         }
       } else {
         const evidenceCanvas = document.createElement('canvas');
@@ -142,6 +148,8 @@ function DetectionOverlay({ videoRef, cameraId, streamType, source }: { videoRef
 
       if (!evidenceBlob) return;
       const evidenceFile = new File([evidenceBlob], 'evidence.jpg', { type: 'image/jpeg' });
+      const apiUrl = import.meta.env.VITE_API_URL || '/api';
+      const apiOrigin = apiUrl.replace(/\/api\/?$/, '') || '';
 
       for (const d of detectionsRef.current) {
         const key = `${d.incident_type}-${cameraId}`;
@@ -154,10 +162,34 @@ function DetectionOverlay({ videoRef, cameraId, streamType, source }: { videoRef
             fd.append('bbox', JSON.stringify(d.bbox));
             fd.append('evidence', evidenceFile, 'evidence.jpg');
             if (d.crowd_size != null) fd.append('crowd_size', String(d.crowd_size));
-            await incidentsAPI.createFromDetection(fd);
+            const res = await incidentsAPI.createFromDetection(fd);
             reportedTypes.current.add(key);
-          } catch (err) {
-            console.warn('Failed to create incident from detection:', err);
+
+            const incidentData = res.data;
+            console.log('[Detection] Incident created:', incidentData);
+            if (incidentData?.id) {
+              let evUrl: string | null = null;
+              if (incidentData.evidence_image) {
+                evUrl = incidentData.evidence_image.startsWith('http')
+                  ? incidentData.evidence_image
+                  : `${apiOrigin}${incidentData.evidence_image.startsWith('/') ? '' : '/'}${incidentData.evidence_image}`;
+              }
+              pushAlert({
+                incidentId: incidentData.id,
+                incidentType: incidentData.incident_type || d.incident_type,
+                confidence: incidentData.confidence_score || d.confidence,
+                severity: incidentData.severity || 'Medium',
+                cameraName: incidentData.camera_name || cameraName || `Camera ${cameraId}`,
+                evidenceUrl: evUrl,
+                detectedAt: incidentData.detected_at || new Date().toISOString(),
+              });
+            }
+          } catch (err: any) {
+            const status = err?.response?.status;
+            console.warn(`Failed to create incident from detection (${status || 'network'}):`, err?.message || err);
+            if (status === 429) {
+              console.warn('Rate limited — will retry next cycle');
+            }
           }
         }
       }
@@ -167,7 +199,7 @@ function DetectionOverlay({ videoRef, cameraId, streamType, source }: { videoRef
         if (ctx2) ctx2.clearRect(0, 0, canvas.width, canvas.height);
       }
     }
-  }, [cameraId, streamType, videoRef]);
+  }, [cameraId, streamType, videoRef, cameraName, pushAlert]);
 
   const scheduleNext = useCallback(() => {
     intervalRef.current = setTimeout(async () => {
@@ -356,7 +388,7 @@ function CameraFeed({ camera }: { camera: any }) {
           onError={handleError}
           alt={camera.name}
         />
-        <DetectionOverlay videoRef={videoRef} cameraId={camera.id} streamType={camera.stream_type} source={camera.rtsp_url} />
+        <DetectionOverlay videoRef={videoRef} cameraId={camera.id} streamType={camera.stream_type} source={camera.rtsp_url} cameraName={camera.name} />
       </Box>
     );
   }
@@ -377,7 +409,7 @@ function CameraFeed({ camera }: { camera: any }) {
         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
         onError={handleError}
       />
-      <DetectionOverlay videoRef={videoRef} cameraId={camera.id} streamType={camera.stream_type} />
+      <DetectionOverlay videoRef={videoRef} cameraId={camera.id} streamType={camera.stream_type} cameraName={camera.name} />
     </Box>
   );
 }

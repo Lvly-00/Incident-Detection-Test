@@ -16,7 +16,6 @@ import {
   rem,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { notifications } from '@mantine/notifications';
 import {
   LayoutDashboard,
   Camera,
@@ -35,6 +34,8 @@ import { useAuth } from '../hooks/useAuth';
 import { useQuery } from '@tanstack/react-query';
 import { notificationsAPI } from '../services/api';
 import { playAlertSound } from '../utils/sounds';
+import { useAlert } from '../contexts/AlertContext';
+import IncidentAlertModal from './IncidentAlertModal';
 import type { AppNotification } from '../types';
 
 const navItems = [
@@ -75,7 +76,7 @@ export default function AppLayout() {
       const res = await notificationsAPI.list({ ordering: '-created_at', limit: 5 });
       return (res.data.results || res.data) as AppNotification[];
     },
-    refetchInterval: 5000,
+    refetchInterval: 15000,
   });
 
   useEffect(() => {
@@ -86,12 +87,6 @@ export default function AppLayout() {
     for (const n of newNotifs) {
       if (n.notification_type !== 'Alert') continue;
       playAlertSound(n.priority);
-      notifications.show({
-        title: n.title,
-        message: n.message,
-        color: n.priority === 'Critical' ? 'red' : n.priority === 'High' ? 'orange' : 'blue',
-        autoClose: 8000,
-      });
     }
   }, [recentNotifications]);
 
@@ -243,6 +238,8 @@ export default function AppLayout() {
       <AppShell.Main>
         <Outlet />
       </AppShell.Main>
+
+      <IncidentAlertModal />
     </AppShell>
   );
 }

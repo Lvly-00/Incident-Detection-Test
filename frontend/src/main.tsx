@@ -5,6 +5,7 @@ import { MantineProvider, createTheme } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import { AlertProvider } from './contexts/AlertContext';
 import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
 import '@mantine/dates/styles.css';
@@ -49,9 +50,11 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <MantineProvider theme={theme} defaultColorScheme="dark">
         <Notifications />
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <AlertProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </AlertProvider>
       </MantineProvider>
     </QueryClientProvider>
   </React.StrictMode>
