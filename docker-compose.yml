@@ -1,23 +1,6 @@
 version: '3.8'
 
 services:
-  db:
-    image: mysql:8.0
-    volumes:
-      - mysql_data:/var/lib/mysql
-    environment:
-      - MYSQL_DATABASE=barangay_cctv
-      - MYSQL_USER=barangay_user
-      - MYSQL_PASSWORD=barangay_pass_2024
-      - MYSQL_ROOT_PASSWORD=root_pass_2024
-    ports:
-      - "3306:3306"
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   redis:
     image: redis:7-alpine
     ports:
@@ -37,12 +20,8 @@ services:
       - "8000:8000"
     environment:
       - DJANGO_SETTINGS_MODULE=config.settings
-      - DB_NAME=barangay_cctv
-      - DB_USER=barangay_user
-      - DB_PASSWORD=barangay_pass_2024
-      - DB_HOST=db
-      - DB_PORT=3306
-      - USE_MYSQL=True
+      - DATABASE_URL=postgresql://neondb_owner:npg_VcXYDT7lxbH9@ep-bold-brook-ao2ouyi0-pooler.c-2.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&options=endpoint%3Dep-bold-brook-ao2ouyi0
+      - DB_SSL_REQUIRE=True
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/0
       - SECRET_KEY=PshoVmHyzdUjFvlNC6Jt7XbLhoJ9yYHJYK4KXiXrzW6KXwvA8rIN1AUfJJzyw7tHf0s
@@ -53,8 +32,6 @@ services:
       - AI_SERVICE_API_KEY=ai-service-key
       - BACKEND_API_URL=http://backend:8000/api
     depends_on:
-      db:
-        condition: service_healthy
       redis:
         condition: service_healthy
     command: >
@@ -68,21 +45,14 @@ services:
       - ./backend:/app
     environment:
       - DJANGO_SETTINGS_MODULE=config.settings
-      - DB_NAME=barangay_cctv
-      - DB_USER=barangay_user
-      - DB_PASSWORD=barangay_pass_2024
-      - DB_HOST=db
-      - DB_PORT=3306
-      - USE_MYSQL=True
+      - DATABASE_URL=postgresql://neondb_owner:npg_VcXYDT7lxbH9@ep-bold-brook-ao2ouyi0-pooler.c-2.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&options=endpoint%3Dep-bold-brook-ao2ouyi0
+      - DB_SSL_REQUIRE=True
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/0
       - SECRET_KEY=PshoVmHyzdUjFvlNC6Jt7XbLhoJ9yYHJYK4KXiXrzW6KXwvA8rIN1AUfJJzyw7tHf0s
       - DEBUG=False
     depends_on:
-      db:
-        condition: service_healthy
       redis:
-        condition: service_healthy
     command: celery -A config worker -l info
 
   ai-service:
@@ -122,5 +92,4 @@ services:
       - ai-service
 
 volumes:
-  mysql_data:
   backend_media:

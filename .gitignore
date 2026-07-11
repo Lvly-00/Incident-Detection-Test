@@ -1,0 +1,49 @@
+# Environment files (contain secrets)
+.env
+backend/.env
+.env.local
+.env.production
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+venv/
+*.egg-info/
+dist/
+build/
+
+# Node
+node_modules/
+frontend/dist/
+
+# Database
+*.sqlite3
+db.sqlite3
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Docker
+mysql_data/
+
+# SSL certs (dev only)
+ssl/server.crt
+ssl/server.key
+
+# Media (user uploads)
+backend/media/snapshots/*
+backend/media/evidence/*
+!backend/media/snapshots/.gitkeep
+!backend/media/evidence/.gitkeep
+
+# Static files
+backend/staticfiles/
+
+# YOLO model weights (large files)
+ai-service/*.pt
