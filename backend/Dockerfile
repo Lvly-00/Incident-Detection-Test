@@ -19,4 +19,4 @@ RUN mkdir -p media/snapshots media/evidence
 
 EXPOSE 8000
 
-CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "4", "--timeout", "120"]
+CMD sh -c "python manage.py migrate --noinput && python manage.py ensure_super && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 4 --timeout 120"
