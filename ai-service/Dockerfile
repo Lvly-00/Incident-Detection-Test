@@ -16,7 +16,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Download YOLOv11 model
-RUN python -c "from ultralytics import YOLO; YOLO('yolov11n.pt')"
+RUN wget -q https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt -O yolov11n.pt
 
 COPY . .
 
