@@ -13,3 +13,4 @@ fastapi>=0.115,<1.0
 uvicorn>=0.34,<1.0
 python-decouple>=3.8,<4.0
 python-multipart>=0.0.18
+yt-dlp>=2024.12,<2026

@@ -7,6 +7,7 @@ class Camera(models.Model):
         HTTP = "HTTP", "HTTP"
         MP4 = "MP4", "MP4"
         EMBED = "EMBED", "EMBED"
+        YOUTUBE = "YOUTUBE", "YouTube"
 
     class Status(models.TextChoices):
         ONLINE = "Online", "Online"

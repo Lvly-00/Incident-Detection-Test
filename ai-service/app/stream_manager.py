@@ -1,5 +1,5 @@
 """
-Stream Manager - Manages multiple video streams (RTSP, HTTP, MP4)
+Stream Manager - Manages multiple video streams (RTSP, HTTP, MP4, YouTube)
 Supports connection pooling and reconnection
 """
 import cv2
@@ -38,11 +38,36 @@ class StreamManager:
         self._running = True
         self._reconnect_thread = threading.Thread(target=self._reconnect_loop, daemon=True)
         self._reconnect_thread.start()
+
+    @staticmethod
+    def _resolve_youtube_url(url: str) -> str:
+        """Resolve a YouTube URL to a direct stream URL using yt-dlp."""
+        try:
+            import yt_dlp
+            ydl_opts = {
+                'format': 'best[ext=mp4]/best',
+                'quiet': True,
+                'no_warnings': True,
+            }
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(url, download=False)
+                stream_url = info.get('url') or info.get('formats', [{}])[0].get('url', '')
+                if not stream_url and info.get('formats'):
+                    stream_url = info['formats'][-1].get('url', '')
+                logger.info(f"YouTube URL resolved for {url}")
+                return stream_url
+        except Exception as e:
+            logger.error(f"Failed to resolve YouTube URL {url}: {e}")
+            return url
     
     def add_stream(self, camera_id: int, source: str, stream_type: str = "RTSP") -> bool:
         """Add a new video stream"""
         lock = threading.Lock()
         self.locks[camera_id] = lock
+
+        if stream_type == "YOUTUBE":
+            source = self._resolve_youtube_url(source)
+
         with lock:
             try:
                 cap = cv2.VideoCapture(source)
@@ -94,7 +119,7 @@ class StreamManager:
                     return frame
                 else:
                     # Try to reconnect for live streams
-                    if self.stream_info[camera_id].stream_type in ["RTSP", "HTTP"]:
+                    if self.stream_info[camera_id].stream_type in ["RTSP", "HTTP", "YOUTUBE"]:
                         cap.release()
                         new_cap = cv2.VideoCapture(self.stream_info[camera_id].source)
                         if new_cap.isOpened():
@@ -130,7 +155,7 @@ class StreamManager:
         while self._running:
             for camera_id, info in list(self.stream_info.items()):
                 if info.status in [StreamStatus.ERROR, StreamStatus.DISCONNECTED] and \
-                   info.stream_type in ["RTSP", "HTTP"]:
+                   info.stream_type in ["RTSP", "HTTP", "YOUTUBE"]:
                     logger.info(f"Attempting to reconnect camera {camera_id}")
                     self.add_stream(camera_id, info.source, info.stream_type)
             time.sleep(5)

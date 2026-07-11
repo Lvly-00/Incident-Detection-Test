@@ -180,10 +180,10 @@ function DetectionOverlay({ videoRef, cameraId, streamType, source }: { videoRef
 
   useEffect(() => {
     mountedRef.current = true;
-    const isRtsp = streamType === 'RTSP';
+    const isRtsp = streamType === 'RTSP' || streamType === 'YOUTUBE';
 
-    if (isRtsp && source) {
-      aiAPI.registerCamera({ camera_id: cameraId, source, stream_type: 'RTSP' }).catch(() => {});
+    if ((isRtsp) && source) {
+      aiAPI.registerCamera({ camera_id: cameraId, source, stream_type: streamType === 'YOUTUBE' ? 'YOUTUBE' : 'RTSP' }).catch(() => {});
     }
 
     detectAndCapture();
@@ -249,7 +249,7 @@ function CameraFeed({ camera }: { camera: any }) {
   const retryRef = useRef(0);
 
   const buildStreamUrl = () => {
-    if (camera.stream_type === 'RTSP') {
+    if (camera.stream_type === 'RTSP' || camera.stream_type === 'YOUTUBE') {
       const token = localStorage.getItem('access_token');
       return aiAPI.getVideoStream(camera.id, token || '');
     }
@@ -297,7 +297,7 @@ function CameraFeed({ camera }: { camera: any }) {
     );
   }
 
-  if (camera.stream_type === 'RTSP') {
+  if (camera.stream_type === 'RTSP' || camera.stream_type === 'YOUTUBE') {
     return (
       <Box
         ref={containerRef}
@@ -549,10 +549,10 @@ export default function CameraMonitoringPage() {
               label="Stream URL"
               required
               {...form.getInputProps('rtsp_url')}
-              placeholder={form.values.stream_type === 'HTTP' ? 'http://example.com/video.mp4' : form.values.stream_type === 'MP4' ? 'path/to/video.mp4' : form.values.stream_type === 'EMBED' ? 'https://www.skylinewebcams.com/...' : 'rtsp://...'}
-              description={form.values.stream_type === 'HTTP' ? 'Direct video URL (.mp4, .avi) — YouTube links do not work' : form.values.stream_type === 'MP4' ? 'File path to MP4 video on server' : form.values.stream_type === 'EMBED' ? 'Paste the URL of a webcam webpage to embed it in an iframe' : 'RTSP camera stream URL'}
+              placeholder={form.values.stream_type === 'HTTP' ? 'http://example.com/video.mp4' : form.values.stream_type === 'MP4' ? 'path/to/video.mp4' : form.values.stream_type === 'EMBED' ? 'https://www.skylinewebcams.com/...' : form.values.stream_type === 'YOUTUBE' ? 'https://www.youtube.com/watch?v=...' : 'rtsp://...'}
+              description={form.values.stream_type === 'HTTP' ? 'Direct video URL (.mp4, .avi)' : form.values.stream_type === 'MP4' ? 'File path to MP4 video on server' : form.values.stream_type === 'EMBED' ? 'Paste the URL of a webcam webpage to embed it in an iframe' : form.values.stream_type === 'YOUTUBE' ? 'Paste a YouTube live stream or video URL for AI detection testing' : 'RTSP camera stream URL'}
             />
-            <Select label="Stream Type" data={[{ value: 'RTSP', label: 'RTSP Stream' }, { value: 'HTTP', label: 'HTTP Stream' }, { value: 'MP4', label: 'MP4 Video File' }, { value: 'EMBED', label: 'Embedded Web Page' }]} {...form.getInputProps('stream_type')} />
+            <Select label="Stream Type" data={[{ value: 'RTSP', label: 'RTSP Stream' }, { value: 'HTTP', label: 'HTTP Stream' }, { value: 'MP4', label: 'MP4 Video File' }, { value: 'YOUTUBE', label: 'YouTube Video' }, { value: 'EMBED', label: 'Embedded Web Page' }]} {...form.getInputProps('stream_type')} />
             <TextInput label="Location Name" {...form.getInputProps('location_name')} placeholder="e.g., Barangay Hall Entrance" />
             <Group grow>
               <NumberInput label="Latitude" {...form.getInputProps('latitude')} decimalScale={6} />
@@ -755,7 +755,7 @@ function FullscreenVideo({ camera }: { camera: any }) {
   const retryRef = useRef(0);
 
   const buildStreamUrl = () => {
-    if (camera.stream_type === 'RTSP') {
+    if (camera.stream_type === 'RTSP' || camera.stream_type === 'YOUTUBE') {
       const token = localStorage.getItem('access_token');
       return aiAPI.getVideoStream(camera.id, token || '');
     }
@@ -801,7 +801,7 @@ function FullscreenVideo({ camera }: { camera: any }) {
     );
   }
 
-  if (camera.stream_type === 'RTSP') {
+  if (camera.stream_type === 'RTSP' || camera.stream_type === 'YOUTUBE') {
     return (
       <Box style={{ position: 'relative', width: '100%', height: '80vh' }}>
         <img
