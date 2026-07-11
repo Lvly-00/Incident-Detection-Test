@@ -31,6 +31,7 @@ services:
       - SECURE_SSL_REDIRECT=False
       - AI_SERVICE_API_KEY=ai-service-key
       - BACKEND_API_URL=http://backend:8000/api
+      - CLOUDINARY_URL=cloudinary://319824648841688:UGnTJAVQxU-kS1mdvmgMTTpate0@dz0q8u0ia
     depends_on:
       redis:
         condition: service_healthy

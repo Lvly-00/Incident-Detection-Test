@@ -1,4 +1,3 @@
-import os
 import re
 import mimetypes
 import logging
@@ -64,16 +63,15 @@ class CameraViewSet(viewsets.ModelViewSet):
             return Response({"error": "File too large (max 10MB)"}, status=400)
         if not image.content_type or not image.content_type.startswith("image/"):
             return Response({"error": "Only image files allowed"}, status=400)
-        snapshots_dir = settings.MEDIA_ROOT / "snapshots"
-        os.makedirs(snapshots_dir, exist_ok=True)
-        filename = f"camera_{camera.id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.jpg"
-        filepath = snapshots_dir / filename
-        with open(filepath, "wb+") as f:
-            for chunk in image.chunks():
-                f.write(chunk)
+
+        from django.core.files.storage import default_storage
+        filename = f"snapshots/camera_{camera.id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.jpg"
+        saved_name = default_storage.save(filename, image)
+        snapshot_url = default_storage.url(saved_name)
+
         logger.info("Snapshot saved for camera %s: %s", camera.name, filename)
         return Response(
-            {"snapshot_url": f"{settings.MEDIA_URL}snapshots/{filename}"},
+            {"snapshot_url": snapshot_url},
             status=status.HTTP_201_CREATED,
         )
 
