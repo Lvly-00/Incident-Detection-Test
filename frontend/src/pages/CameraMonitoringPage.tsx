@@ -18,6 +18,7 @@ import {
   Paper,
   LoadingOverlay,
   Switch,
+  Loader,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -54,15 +55,12 @@ const SEVERITY_COLORS: Record<string, string> = {
   Crowd_Formation: '#AA00FF',
   Flooded_Street: '#0088FF',
   Road_Obstruction: '#FF6600',
-  Illegal_Dumping: '#885500',
-  Abandoned_Object: '#888888',
-  Person: '#00CCFF',
-  Car: '#FFD700',
+  Gun: '#FF0000',
 };
 
 const VALID_INCIDENT_TYPES = new Set([
   'Fire', 'Smoke', 'Vehicle_Accident', 'Crowd_Formation',
-  'Flooded_Street', 'Road_Obstruction', 'Illegal_Dumping', 'Abandoned_Object',
+  'Flooded_Street', 'Road_Obstruction', 'Gun',
 ]);
 
 function DetectionOverlay({ videoRef, cameraId, streamType, source }: { videoRef: React.RefObject<HTMLVideoElement | null>; cameraId: number; streamType: string; source?: string }) {
@@ -76,7 +74,7 @@ function DetectionOverlay({ videoRef, cameraId, streamType, source }: { videoRef
     const video = videoRef.current;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const isRtsp = streamType === 'RTSP';
+    const isRtsp = streamType === 'RTSP' || streamType === 'YOUTUBE';
 
     if (!isRtsp && (!video || video.readyState < 2)) return;
 
@@ -180,11 +178,6 @@ function DetectionOverlay({ videoRef, cameraId, streamType, source }: { videoRef
 
   useEffect(() => {
     mountedRef.current = true;
-    const isRtsp = streamType === 'RTSP' || streamType === 'YOUTUBE';
-
-    if ((isRtsp) && source) {
-      aiAPI.registerCamera({ camera_id: cameraId, source, stream_type: streamType === 'YOUTUBE' ? 'YOUTUBE' : 'RTSP' }).catch(() => {});
-    }
 
     detectAndCapture();
     scheduleNext();
@@ -192,9 +185,6 @@ function DetectionOverlay({ videoRef, cameraId, streamType, source }: { videoRef
     return () => {
       mountedRef.current = false;
       if (intervalRef.current) clearTimeout(intervalRef.current);
-      if (isRtsp) {
-        aiAPI.deregisterCamera(cameraId).catch(() => {});
-      }
     };
   }, [cameraId, streamType, source, detectAndCapture, scheduleNext]);
 
@@ -219,8 +209,10 @@ function drawDetections(canvas: HTMLCanvasElement, detections: any[], w: number,
   if (clearBg) ctx.clearRect(0, 0, canvas.width, canvas.height);
   const sx = canvas.width / w;
   const sy = canvas.height / h;
-  for (const d of detections) {
-    if (!VALID_INCIDENT_TYPES.has(d.incident_type)) continue;
+
+  const validDetections = detections.filter((d: any) => VALID_INCIDENT_TYPES.has(d.incident_type));
+
+  for (const d of validDetections) {
     const [x1, y1, x2, y2] = d.bbox || [0, 0, 0, 0];
     const color = SEVERITY_COLORS[d.incident_type] || '#FFFFFF';
     const rx = x1 * sx;
@@ -238,6 +230,25 @@ function drawDetections(canvas: HTMLCanvasElement, detections: any[], w: number,
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText(label, rx + 5, ry - 6);
   }
+
+  if (validDetections.length > 0) {
+    const counts: Record<string, number> = {};
+    for (const d of validDetections) {
+      counts[d.incident_type] = (counts[d.incident_type] || 0) + 1;
+    }
+    const summary = Object.entries(counts)
+      .map(([type, count]) => `${count} ${type}${count > 1 ? 's' : ''}`)
+      .join(' | ');
+    const ts = new Date().toLocaleTimeString();
+    const frameLabel = `${ts} | ${validDetections.length} detected: ${summary}`;
+    ctx.font = 'bold 13px monospace';
+    const flw = ctx.measureText(frameLabel).width;
+    const barH = 26;
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(0, 0, flw + 16, barH);
+    ctx.fillStyle = validDetections.some(d => ['Fire', 'Smoke', 'Vehicle_Accident', 'Flooded_Street', 'Crowd_Formation'].includes(d.incident_type)) ? '#FF4444' : '#00CC88';
+    ctx.fillText(frameLabel, 8, 18);
+  }
 }
 
 function CameraFeed({ camera }: { camera: any }) {
@@ -246,28 +257,54 @@ function CameraFeed({ camera }: { camera: any }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [hasError, setHasError] = useState(false);
   const [streamUrl, setStreamUrl] = useState<string>('');
+  const [registered, setRegistered] = useState(false);
   const retryRef = useRef(0);
 
-  const buildStreamUrl = () => {
-    if (camera.stream_type === 'RTSP' || camera.stream_type === 'YOUTUBE') {
-      const token = localStorage.getItem('access_token');
-      return aiAPI.getVideoStream(camera.id, token || '');
-    }
-    const token = localStorage.getItem('access_token');
-    return `/api/cameras/${camera.id}/stream/?token=${encodeURIComponent(token || '')}`;
-  };
-
   useEffect(() => {
-    setStreamUrl(buildStreamUrl());
+    setStreamUrl('');
     retryRef.current = 0;
     setHasError(false);
-  }, [camera.id]);
+    setRegistered(false);
+
+    const isAI = camera.stream_type === 'RTSP' || camera.stream_type === 'YOUTUBE';
+    if (isAI) {
+      aiAPI.registerCamera({
+        camera_id: camera.id,
+        source: camera.rtsp_url,
+        stream_type: camera.stream_type === 'YOUTUBE' ? 'YOUTUBE' : 'RTSP',
+      }).then(() => {
+        setRegistered(true);
+      }).catch(() => {
+        setHasError(true);
+      });
+    } else {
+      const token = localStorage.getItem('access_token');
+      setStreamUrl(`/api/cameras/${camera.id}/stream/?token=${encodeURIComponent(token || '')}`);
+      setRegistered(true);
+    }
+
+    return () => {
+      if (isAI) {
+        aiAPI.deregisterCamera(camera.id).catch(() => {});
+      }
+    };
+  }, [camera.id, camera.rtsp_url, camera.stream_type]);
+
+  useEffect(() => {
+    if (registered && (camera.stream_type === 'RTSP' || camera.stream_type === 'YOUTUBE')) {
+      const token = localStorage.getItem('access_token');
+      setStreamUrl(aiAPI.getVideoStream(camera.id, token || ''));
+    }
+  }, [registered, camera.id, camera.stream_type]);
 
   const handleError = () => {
     if (retryRef.current < 2) {
       retryRef.current += 1;
       setTimeout(() => {
-        setStreamUrl(buildStreamUrl());
+        if (camera.stream_type === 'RTSP' || camera.stream_type === 'YOUTUBE') {
+          const token = localStorage.getItem('access_token');
+          setStreamUrl(aiAPI.getVideoStream(camera.id, token || '') + '&t=' + Date.now());
+        }
       }, 1000 * retryRef.current);
     } else {
       setHasError(true);
@@ -293,6 +330,15 @@ function CameraFeed({ camera }: { camera: any }) {
       <Box ta="center">
         <Video size={48} color="#444" />
         <Text size="xs" c="dimmed" mt="xs">Stream unavailable</Text>
+      </Box>
+    );
+  }
+
+  if (!registered || !streamUrl) {
+    return (
+      <Box ta="center">
+        <Loader size="sm" color="blue" />
+        <Text size="xs" c="dimmed" mt="xs">Connecting...</Text>
       </Box>
     );
   }
@@ -483,7 +529,7 @@ export default function CameraMonitoringPage() {
               <Box pos="absolute" bottom={8} left={8}>
                 <Badge size="sm" variant="filled" color="dark">{camera.stream_type}</Badge>
               </Box>
-              <Box pos="absolute" top={8} right={8}>
+              <Box pos="absolute" top={8} right={8} onClick={(e) => e.stopPropagation()}>
                 <Menu shadow="md" width={150}>
                   <Menu.Target>
                     <ActionIcon variant="filled" color="dark" size="sm"><MoreVertical size={14} /></ActionIcon>

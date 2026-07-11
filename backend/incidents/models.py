@@ -10,8 +10,7 @@ class Incident(models.Model):
         CROWD_FORMATION = "Crowd_Formation", "Crowd Formation"
         FLOODED_STREET = "Flooded_Street", "Flooded Street"
         ROAD_OBSTRUCTION = "Road_Obstruction", "Road Obstruction"
-        ILLEGAL_DUMPING = "Illegal_Dumping", "Illegal Dumping"
-        ABANDONED_OBJECT = "Abandoned_Object", "Abandoned Object"
+        GUN = "Gun", "Gun"
 
     class Severity(models.TextChoices):
         LOW = "Low", "Low"

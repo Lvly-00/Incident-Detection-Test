@@ -13,14 +13,13 @@ class ConfidenceFilter:
         self.default_threshold = default_threshold
         # Per-incident-type thresholds (can be configured via API)
         self.type_thresholds: Dict[str, float] = {
-            "Fire": 0.4,
-            "Smoke": 0.4,
-            "Vehicle_Accident": 0.4,
+            "Fire": 0.3,
+            "Smoke": 0.3,
+            "Vehicle_Accident": 0.3,
             "Crowd_Formation": 0.3,
-            "Flooded_Street": 0.4,
+            "Flooded_Street": 0.3,
             "Road_Obstruction": 0.3,
-            "Illegal_Dumping": 0.3,
-            "Abandoned_Object": 0.3,
+            "Gun": 0.3,
         }
         # Temporal tracking to avoid duplicate detections
         self.recent_detections: Dict[str, List[float]] = {}  # incident_type -> [timestamps]

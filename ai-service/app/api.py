@@ -23,6 +23,8 @@ from .confidence_filter import ConfidenceFilter
 from .incident_generator import IncidentGenerator
 from .recommendation_engine import RecommendationEngine
 from .fire_detector import SimpleFireDetector
+from .gun_detector import GunDetector
+from .road_obstruction_detector import RoadObstructionDetector
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -55,6 +57,8 @@ confidence_filter = ConfidenceFilter()
 incident_generator = IncidentGenerator()
 recommendation_engine = RecommendationEngine()
 fire_detector = SimpleFireDetector()
+gun_detector = GunDetector()
+road_obstruction_detector = RoadObstructionDetector()
 
 # Detection state
 active_detections: Dict[int, List[Detection]] = {}
@@ -160,8 +164,10 @@ def detect_on_camera(camera_id: int, _: str = Depends(verify_api_key)):
     detections = detector.detect(processed, camera_id)
     filtered = confidence_filter.filter(detections)
     fire_obs = fire_detector.detect(processed, camera_id, filtered)
+    gun_obs = gun_detector.detect(processed, camera_id, filtered)
+    road_obs = road_obstruction_detector.detect(processed, camera_id, filtered)
     inferred = _infer_incidents(filtered, camera_id)
-    all_detections = filtered + fire_obs + inferred
+    all_detections = fire_obs + gun_obs + road_obs + inferred
 
     # Remap bbox from padded 640x640 to original frame coords
     for d in all_detections:
@@ -284,8 +290,10 @@ async def detect_frame(file: UploadFile = File(...), camera_id: int = Form(...),
     detections = detector.detect(processed, camera_id=camera_id)
     filtered = confidence_filter.filter(detections)
     fire_obs = fire_detector.detect(processed, camera_id=camera_id, yolo_detections=filtered)
+    gun_obs = gun_detector.detect(processed, camera_id=camera_id, yolo_detections=filtered)
+    road_obs = road_obstruction_detector.detect(processed, camera_id=camera_id, yolo_detections=filtered)
     inferred = _infer_incidents(filtered, camera_id)
-    all_detections = filtered + fire_obs + inferred
+    all_detections = fire_obs + gun_obs + road_obs + inferred
 
     # Remap bbox from padded 640x640 to original frame coords
     for d in all_detections:
@@ -414,7 +422,7 @@ def get_config(_: str = Depends(verify_api_key)):
             incident_type: confidence_filter.get_type_threshold(incident_type)
             for incident_type in [
                 "Fire", "Smoke", "Vehicle_Accident", "Crowd_Formation",
-                "Flooded_Street", "Road_Obstruction", "Illegal_Dumping", "Abandoned_Object"
+                "Flooded_Street", "Road_Obstruction", "Gun"
             ]
         },
     }
