@@ -25,7 +25,6 @@ INSTALLED_APPS = [
     "corsheaders",
     "drf_spectacular",
     "django_filters",
-    "cloudinary_storage",
     # Custom apps
     "accounts",
     "zones",
@@ -106,14 +105,19 @@ CLOUDINARY_URL = config("CLOUDINARY_URL", default="")
 if CLOUDINARY_URL:
     import os
     os.environ["CLOUDINARY_URL"] = CLOUDINARY_URL
-    STORAGES = {
-        "default": {
-            "BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage",
-        },
-        "staticfiles": {
-            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
-        },
-    }
+    try:
+        import cloudinary_storage  # noqa: F401
+        INSTALLED_APPS = INSTALLED_APPS + ["cloudinary_storage"]
+        STORAGES = {
+            "default": {
+                "BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage",
+            },
+            "staticfiles": {
+                "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+            },
+        }
+    except ImportError:
+        print("WARNING: CLOUDINARY_URL is set but django-cloudinary-storage is not installed. Media will use local storage.")
 
 # Default primary key
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -140,10 +144,22 @@ if USE_HTTPS:
 # CORS
 CORS_ALLOWED_ORIGINS = config(
     "CORS_ALLOWED_ORIGINS",
-    default="http://localhost:3000,http://127.0.0.1:3000,https://localhost",
+    default="http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://localhost:80,http://localhost,https://localhost",
     cast=Csv(),
 )
 CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_HEADERS = [
+    "accept",
+    "accept-encoding",
+    "authorization",
+    "content-type",
+    "dnt",
+    "origin",
+    "user-agent",
+    "x-csrftoken",
+    "x-requested-with",
+    "x-api-key",
+]
 
 # REST Framework
 REST_FRAMEWORK = {

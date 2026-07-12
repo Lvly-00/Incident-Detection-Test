@@ -45,7 +45,7 @@ import {
 } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { camerasAPI, zonesAPI, aiAPI, incidentsAPI, contactsAPI } from '../services/api';
+import { camerasAPI, zonesAPI, aiAPI, incidentsAPI, contactsAPI, apiBaseUrl } from '../services/api';
 import { formatRelativeTime } from '../utils/helpers';
 import { useAlert } from '../contexts/AlertContext';
 import type { EmergencyContact } from '../types';
@@ -331,7 +331,7 @@ function CameraFeed({ camera }: { camera: any }) {
       });
     } else {
       const token = localStorage.getItem('access_token');
-      setStreamUrl(`/api/cameras/${camera.id}/stream/?token=${encodeURIComponent(token || '')}`);
+      setStreamUrl(`${apiBaseUrl}/cameras/${camera.id}/stream/?token=${encodeURIComponent(token || '')}`);
       setRegistered(true);
     }
 
@@ -882,7 +882,7 @@ function FullscreenVideo({ camera }: { camera: any }) {
       return aiAPI.getVideoStream(camera.id, token || '');
     }
     const token = localStorage.getItem('access_token');
-    return `/api/cameras/${camera.id}/stream/?token=${encodeURIComponent(token || '')}`;
+    return `${apiBaseUrl}/cameras/${camera.id}/stream/?token=${encodeURIComponent(token || '')}`;
   };
 
   useEffect(() => {

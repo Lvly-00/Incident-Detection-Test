@@ -20,13 +20,13 @@ services:
       - "8000:8000"
     environment:
       - DJANGO_SETTINGS_MODULE=config.settings
-      - DATABASE_URL=postgresql://neondb_owner:npg_VcXYDT7lxbH9@ep-bold-brook-ao2ouyi0-pooler.c-2.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&options=endpoint%3Dep-bold-brook-ao2ouyi0
+      - DATABASE_URL=postgresql://neondb_owner:npg_VcXYDT7lxbH9@ep-bold-brook-ao2ouyi0.c-2.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
       - DB_SSL_REQUIRE=True
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/0
       - SECRET_KEY=PshoVmHyzdUjFvlNC6Jt7XbLhoJ9yYHJYK4KXiXrzW6KXwvA8rIN1AUfJJzyw7tHf0s
       - DEBUG=False
-      - CORS_ALLOWED_ORIGINS=https://localhost,http://localhost:5173,http://localhost:80,http://localhost
+      - CORS_ALLOWED_ORIGINS=https://localhost,http://localhost:5173,http://localhost:80,http://localhost,http://localhost:3000
       - USE_HTTPS=True
       - SECURE_SSL_REDIRECT=False
       - AI_SERVICE_API_KEY=ai-service-key
@@ -46,7 +46,7 @@ services:
       - ./backend:/app
     environment:
       - DJANGO_SETTINGS_MODULE=config.settings
-      - DATABASE_URL=postgresql://neondb_owner:npg_VcXYDT7lxbH9@ep-bold-brook-ao2ouyi0-pooler.c-2.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&options=endpoint%3Dep-bold-brook-ao2ouyi0
+      - DATABASE_URL=postgresql://neondb_owner:npg_VcXYDT7lxbH9@ep-bold-brook-ao2ouyi0.c-2.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
       - DB_SSL_REQUIRE=True
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/0
