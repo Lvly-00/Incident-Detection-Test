@@ -219,29 +219,32 @@ class StreamManager:
                 return False
 
     def _add_youtube_stream(self, camera_id: int, source: str, lock: threading.Lock) -> bool:
-        """Add a YouTube/online video stream via yt-dlp + ffmpeg."""
+        """Add a YouTube/online video stream via yt-dlp + ffmpeg.
+        Registers immediately and connects in background to avoid blocking the HTTP request."""
         width, height, fps = 640, 480, 15.0
 
-        reader = FFmpegStreamReader(source, width=width, height=height, fps=fps)
-        time.sleep(3)
-
-        if not reader.is_alive():
-            logger.error(f"FFmpeg reader failed to start for camera {camera_id}")
-            reader.stop()
-            self.stream_info[camera_id] = StreamInfo(
-                camera_id=camera_id, source=source, stream_type="YOUTUBE",
-                status=StreamStatus.ERROR, fps=0, frame_count=0,
-                last_frame_time=None, width=0, height=0
-            )
-            return False
-
-        self.ffmpeg_readers[camera_id] = reader
         self.stream_info[camera_id] = StreamInfo(
             camera_id=camera_id, source=source, stream_type="YOUTUBE",
-            status=StreamStatus.CONNECTED, fps=fps, frame_count=0,
-            last_frame_time=time.time(), width=width, height=height
+            status=StreamStatus.CONNECTING, fps=fps, frame_count=0,
+            last_frame_time=None, width=width, height=height
         )
-        logger.info(f"YouTube stream {camera_id} connected via ffmpeg")
+
+        def _connect():
+            reader = FFmpegStreamReader(source, width=width, height=height, fps=fps)
+            time.sleep(3)
+            if not reader.is_alive():
+                logger.error(f"FFmpeg reader failed to start for camera {camera_id}")
+                reader.stop()
+                self.stream_info[camera_id].status = StreamStatus.ERROR
+                return
+            self.ffmpeg_readers[camera_id] = reader
+            self.stream_info[camera_id].status = StreamStatus.CONNECTED
+            self.stream_info[camera_id].last_frame_time = time.time()
+            logger.info(f"YouTube stream {camera_id} connected via ffmpeg")
+
+        t = threading.Thread(target=_connect, daemon=True)
+        t.start()
+        logger.info(f"YouTube stream {camera_id} registration accepted, connecting in background")
         return True
 
     def get_frame(self, camera_id: int):

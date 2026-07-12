@@ -1,10 +1,9 @@
 """
 Model Loader - Singleton pattern for YOLOv11 model loading
-Supports loading different model variants
+Lazy-loads model on first use to reduce startup memory on free tier.
 """
 import logging
 from threading import Lock
-from ultralytics import YOLO
 from decouple import config
 
 logger = logging.getLogger(__name__)
@@ -29,11 +28,13 @@ class ModelLoader:
         self.model = None
         self.device = config('DEVICE', default='cpu')
         self.conf_threshold = float(config('DEFAULT_CONF_THRESHOLD', default='0.3'))
-        self.load_model()
     
     def load_model(self):
-        """Load YOLOv11 model"""
+        """Load YOLOv11 model on first use"""
+        if self.model is not None:
+            return
         try:
+            from ultralytics import YOLO
             logger.info(f"Loading YOLO model from {self.model_path} on {self.device}")
             self.model = YOLO(self.model_path)
             logger.info("Model loaded successfully")
@@ -42,6 +43,7 @@ class ModelLoader:
             raise
     
     def get_model(self):
+        self.load_model()
         return self.model
     
     def get_conf_threshold(self):

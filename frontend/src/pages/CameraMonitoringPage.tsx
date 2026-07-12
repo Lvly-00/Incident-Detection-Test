@@ -350,7 +350,8 @@ function CameraFeed({ camera }: { camera: any }) {
   }, [registered, camera.id, camera.stream_type]);
 
   const handleError = () => {
-    if (retryRef.current < 2) {
+    const maxRetries = camera.stream_type === 'YOUTUBE' ? 5 : 2;
+    if (retryRef.current < maxRetries) {
       retryRef.current += 1;
       setTimeout(() => {
         if (camera.stream_type === 'RTSP' || camera.stream_type === 'YOUTUBE') {
@@ -368,6 +369,27 @@ function CameraFeed({ camera }: { camera: any }) {
   };
 
   if (camera.stream_type === 'EMBED') {
+    const url = camera.rtsp_url || '';
+    const isDirectVideo = /\.(mp4|webm|mov|ogg)(\?|$)/i.test(url) || url.includes('cloudinary.com/') && url.includes('/video/');
+    if (isDirectVideo) {
+      return (
+        <Box style={{ width: '100%', height: '100%', position: 'relative' }}>
+          <video
+            ref={videoRef}
+            key={url}
+            src={url}
+            crossOrigin="anonymous"
+            autoPlay
+            loop
+            muted
+            playsInline
+            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            onError={handleError}
+          />
+          <DetectionOverlay videoRef={videoRef} cameraId={camera.id} streamType="EMBED" cameraName={camera.name} />
+        </Box>
+      );
+    }
     return (
       <Box style={{ width: '100%', height: '100%', position: 'relative' }}>
         <iframe
